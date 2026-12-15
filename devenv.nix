@@ -11,7 +11,7 @@
   env.GREET = "devenv";
 
   # https://devenv.sh/packages/
-  packages = [ pkgs.git ];
+  packages = [ pkgs.git pkgs.supabase-cli ];
 
   # https://devenv.sh/languages/
   # languages.rust.enable = true;
@@ -31,6 +31,8 @@
   enterShell = ''
     hello         # Run scripts directly
     git --version # Use packages
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+    export PATH="/usr/bin:$PATH"
   '';
 
   # https://devenv.sh/tasks/
