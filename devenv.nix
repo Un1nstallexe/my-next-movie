@@ -11,7 +11,11 @@
   env.GREET = "devenv";
 
   # https://devenv.sh/packages/
-  packages = [ pkgs.git pkgs.supabase-cli ];
+  packages = [
+    pkgs.git
+    pkgs.supabase-cli
+    pkgs.delta
+  ];
 
   # https://devenv.sh/languages/
   # languages.rust.enable = true;
