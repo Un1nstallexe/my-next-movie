@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 @main
@@ -6,6 +7,7 @@ struct MyNextMovieApp: App {
         WindowGroup {
             RootView()
         }
+        .modelContainer(for: storedModelTypes)
     }
 }
 
@@ -15,10 +17,17 @@ private struct RootView: View {
             Tab("Movies", systemImage: symbolNameMovies) {
                 movieListScreen
             }
+            Tab("Saved", systemImage: symbolNameBookmark) {
+                savedScreen
+            }
             Tab("Search", systemImage: symbolNameSearch, role: .search) {
                 searchScreen
             }
         }
+    }
+
+    private var savedScreen: some View {
+        SavedMoviesView(loadDetails: fetchMovieDetails)
     }
 
     private var movieListScreen: some View {
