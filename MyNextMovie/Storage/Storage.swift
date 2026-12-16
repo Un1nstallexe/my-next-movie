@@ -15,11 +15,38 @@ func isMovieSaved(_ context: ModelContext, movieId: Int) -> Bool {
 func toggleSavedMovie(_ context: ModelContext, _ movie: Movie, now: Date) {
     let savedCopies = fetchSavedMovies(context, movieId: movie.id)
     if savedCopies.isEmpty {
-        context.insert(SavedMovie(movie: movie, savedAt: now))
+        context.insert(SavedMovie(movie: movie, savedAt: now, isInCloud: false))
         return
     }
     for savedCopy in savedCopies {
+        if savedCopy.isInCloud {
+            markRemovedMovie(context, movieId: savedCopy.movieId)
+        }
         context.delete(savedCopy)
+    }
+}
+
+func fetchRemovedMovies(_ context: ModelContext, movieId: Int) -> [RemovedSavedMovie] {
+    let descriptor = FetchDescriptor<RemovedSavedMovie>(
+        predicate: #Predicate { removedMovie in removedMovie.movieId == movieId }
+    )
+    return (try? context.fetch(descriptor)) ?? []
+}
+
+func markRemovedMovie(_ context: ModelContext, movieId: Int) {
+    if fetchRemovedMovies(context, movieId: movieId).isEmpty {
+        context.insert(RemovedSavedMovie(movieId: movieId))
+    }
+}
+
+func clearSavedMovies(_ context: ModelContext) {
+    let savedMovies = (try? context.fetch(FetchDescriptor<SavedMovie>())) ?? []
+    for savedMovie in savedMovies {
+        context.delete(savedMovie)
+    }
+    let removedMovies = (try? context.fetch(FetchDescriptor<RemovedSavedMovie>())) ?? []
+    for removedMovie in removedMovies {
+        context.delete(removedMovie)
     }
 }
 
