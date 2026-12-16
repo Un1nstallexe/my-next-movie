@@ -13,11 +13,25 @@ private struct RootView: View {
     var body: some View {
         TabView {
             Tab("Movies", systemImage: symbolNameMovies) {
-                MovieListView(viewModel: MovieListViewModel(loadMovies: loadSampleMovies))
+                movieListScreen
             }
             Tab("Search", systemImage: symbolNameSearch, role: .search) {
-                SearchView(viewModel: SearchViewModel(searchMovies: searchSampleMovies))
+                searchScreen
             }
         }
+    }
+
+    private var movieListScreen: some View {
+        MovieListView(
+            viewModel: MovieListViewModel(loadMovies: fetchPopularMovies),
+            loadDetails: fetchMovieDetails
+        )
+    }
+
+    private var searchScreen: some View {
+        SearchView(
+            viewModel: SearchViewModel(searchMovies: searchTMDBMovies),
+            loadDetails: fetchMovieDetails
+        )
     }
 }
