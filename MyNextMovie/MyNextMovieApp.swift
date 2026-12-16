@@ -12,6 +12,8 @@ struct MyNextMovieApp: App {
 }
 
 private struct RootView: View {
+    @Environment(\.modelContext) private var modelContext
+
     var body: some View {
         TabView {
             Tab("Movies", systemImage: symbolNameMovies) {
@@ -27,20 +29,28 @@ private struct RootView: View {
     }
 
     private var savedScreen: some View {
-        SavedMoviesView(loadDetails: fetchMovieDetails)
+        SavedMoviesView(loadDetails: loadDetailsWithCache)
     }
 
     private var movieListScreen: some View {
         MovieListView(
-            viewModel: MovieListViewModel(loadMovies: fetchPopularMovies),
-            loadDetails: fetchMovieDetails
+            viewModel: MovieListViewModel(loadMovies: loadPopularMoviesWithCache),
+            loadDetails: loadDetailsWithCache
         )
     }
 
     private var searchScreen: some View {
         SearchView(
             viewModel: SearchViewModel(searchMovies: searchTMDBMovies),
-            loadDetails: fetchMovieDetails
+            loadDetails: loadDetailsWithCache
         )
+    }
+
+    private func loadPopularMoviesWithCache() async throws -> [Movie] {
+        return try await loadPopularMovies(cache: modelContext)
+    }
+
+    private func loadDetailsWithCache(movieId: Int) async throws -> MovieDetails {
+        return try await loadTMDBMovieDetails(movieId: movieId, cache: modelContext)
     }
 }

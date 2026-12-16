@@ -1,7 +1,11 @@
 import Foundation
 import SwiftData
 
-let storedModelTypes: [any PersistentModel.Type] = [SavedMovie.self, SearchHistoryEntry.self]
+let storedModelTypes: [any PersistentModel.Type] = [
+    SavedMovie.self,
+    SearchHistoryEntry.self,
+    CachedResponse.self,
+]
 
 @Model
 final class SavedMovie {
@@ -35,5 +39,18 @@ final class SearchHistoryEntry {
     init(query: String, searchedAt: Date) {
         self.query = query
         self.searchedAt = searchedAt
+    }
+}
+
+@Model
+final class CachedResponse {
+    @Attribute(.unique) var key: String
+    var data: Data
+    var fetchedAt: Date
+
+    init(key: String, data: Data, fetchedAt: Date) {
+        self.key = key
+        self.data = data
+        self.fetchedAt = fetchedAt
     }
 }

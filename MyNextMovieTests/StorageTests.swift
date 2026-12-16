@@ -106,3 +106,60 @@ struct SearchHistoryTests {
         #expect(recentSearches(context).isEmpty)
     }
 }
+
+@MainActor
+struct ResponseCacheTests {
+    @Test func missingKeyGivesEmptyData() throws {
+        let container = try makeTestContainer()
+        let context = container.mainContext
+
+        #expect(cachedResponseData(context, key: "missing").isEmpty)
+    }
+
+    @Test func storingAgainReplacesData() throws {
+        let container = try makeTestContainer()
+        let context = container.mainContext
+        let now = Date(timeIntervalSince1970: 0)
+
+        storeCachedResponse(context, key: "popular", data: Data([1]), now: now)
+        storeCachedResponse(context, key: "popular", data: Data([2]), now: now)
+
+        #expect(cachedResponseData(context, key: "popular") == Data([2]))
+        #expect(try context.fetchCount(FetchDescriptor<CachedResponse>()) == 1)
+    }
+
+    @Test func freshAnswerIsReturnedAndCached() async throws {
+        let container = try makeTestContainer()
+        let context = container.mainContext
+
+        let data = try await fetchWithCacheFallback(context, key: "popular") {
+            Data([1, 2, 3])
+        }
+
+        #expect(data == Data([1, 2, 3]))
+        #expect(cachedResponseData(context, key: "popular") == Data([1, 2, 3]))
+    }
+
+    @Test func cachedAnswerIsReturnedWhenOffline() async throws {
+        let container = try makeTestContainer()
+        let context = container.mainContext
+        storeCachedResponse(context, key: "popular", data: Data([4, 5]), now: .now)
+
+        let data = try await fetchWithCacheFallback(context, key: "popular") {
+            throw NoConnection()
+        }
+
+        #expect(data == Data([4, 5]))
+    }
+
+    @Test func errorIsRethrownWhenNothingCached() async throws {
+        let container = try makeTestContainer()
+        let context = container.mainContext
+
+        await #expect(throws: NoConnection.self) {
+            try await fetchWithCacheFallback(context, key: "popular") {
+                throw NoConnection()
+            }
+        }
+    }
+}

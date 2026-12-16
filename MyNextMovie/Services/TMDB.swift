@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 let tmdbScheme = "https"
 let tmdbHost = "api.themoviedb.org"
@@ -11,6 +12,9 @@ let tmdbQueryParameter = "query"
 let tmdbWithGenresParameter = "with_genres"
 let tmdbAppendToResponseParameter = "append_to_response"
 let tmdbAppendedDetailParts = "credits,videos,release_dates,watch/providers,recommendations"
+
+let popularCacheKey = "popular"
+let movieCacheKeyPrefix = "movie/"
 
 let httpStatusOK = 200
 let httpStatusUnauthorized = 401
@@ -105,6 +109,23 @@ func searchTMDBMovies(query: String, genreId: Int) async throws -> [Movie] {
 func fetchMovieDetails(movieId: Int) async throws -> MovieDetails {
     let apiKey = try requireTMDBAPIKey()
     let data = try await fetchTMDBData(tmdbMovieDetailsURL(movieId: movieId, apiKey: apiKey))
+    return try decodeTMDBMovieDetails(data)
+}
+
+func loadPopularMovies(cache: ModelContext) async throws -> [Movie] {
+    let apiKey = try requireTMDBAPIKey()
+    let data = try await fetchWithCacheFallback(cache, key: popularCacheKey) {
+        try await fetchTMDBData(tmdbPopularURL(apiKey: apiKey))
+    }
+    return try decodeTMDBMovies(data)
+}
+
+func loadTMDBMovieDetails(movieId: Int, cache: ModelContext) async throws -> MovieDetails {
+    let apiKey = try requireTMDBAPIKey()
+    let key = movieCacheKeyPrefix + String(movieId)
+    let data = try await fetchWithCacheFallback(cache, key: key) {
+        try await fetchTMDBData(tmdbMovieDetailsURL(movieId: movieId, apiKey: apiKey))
+    }
     return try decodeTMDBMovieDetails(data)
 }
 

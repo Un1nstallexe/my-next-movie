@@ -82,3 +82,42 @@ private func removeOldSearches(_ context: ModelContext) {
         context.delete(entry)
     }
 }
+
+func storeCachedResponse(_ context: ModelContext, key: String, data: Data, now: Date) {
+    let descriptor = FetchDescriptor<CachedResponse>(
+        predicate: #Predicate { response in response.key == key }
+    )
+    let existingResponses = (try? context.fetch(descriptor)) ?? []
+    if let response = existingResponses.first {
+        response.data = data
+        response.fetchedAt = now
+    } else {
+        context.insert(CachedResponse(key: key, data: data, fetchedAt: now))
+    }
+}
+
+func cachedResponseData(_ context: ModelContext, key: String) -> Data {
+    let descriptor = FetchDescriptor<CachedResponse>(
+        predicate: #Predicate { response in response.key == key }
+    )
+    let responses = (try? context.fetch(descriptor)) ?? []
+    return responses.first?.data ?? Data()
+}
+
+func fetchWithCacheFallback(
+    _ context: ModelContext,
+    key: String,
+    fetch: () async throws -> Data
+) async throws -> Data {
+    do {
+        let data = try await fetch()
+        storeCachedResponse(context, key: key, data: data, now: .now)
+        return data
+    } catch {
+        let cachedData = cachedResponseData(context, key: key)
+        if cachedData.isEmpty {
+            throw error
+        }
+        return cachedData
+    }
+}
