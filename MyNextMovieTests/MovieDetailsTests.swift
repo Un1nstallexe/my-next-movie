@@ -27,8 +27,8 @@ private let matrixDetailsJSON = """
       },
       "release_dates": {
         "results": [
-          {"iso_3166_1": "PL", "release_dates": [{"certification": ""}, {"certification": "16"}]},
-          {"iso_3166_1": "US", "release_dates": [{"certification": "R"}]}
+          {"iso_3166_1": "PL", "release_dates": [{"certification": "", "release_date": "1999-03-31T00:00:00.000Z", "type": 3}, {"certification": "16", "release_date": "1999-03-31T00:00:00.000Z", "type": 3}]},
+          {"iso_3166_1": "US", "release_dates": [{"certification": "R", "release_date": "1999-03-31T00:00:00.000Z", "type": 3}]}
         ]
       },
       "watch/providers": {
@@ -145,16 +145,16 @@ struct MovieDetailsTests {
     }
 
     @Test func certificationSkipsEmptyOnes() {
-        let details = makeMovieDetails(releaseDates: [
-            CountryReleaseDates(
-                countryCode: "PL",
-                releaseDates: [ReleaseDate(certification: ""), ReleaseDate(certification: "16")]
-            ),
-            CountryReleaseDates(
-                countryCode: "US",
-                releaseDates: [ReleaseDate(certification: "R")]
-            ),
-        ])
+        let polandReleases = CountryReleaseDates(
+            countryCode: "PL",
+            releaseDates: [
+                ReleaseDate(certification: "", releaseDate: "1999-03-31", type: 3),
+                ReleaseDate(certification: "16", releaseDate: "1999-03-31", type: 3),
+            ])
+        let americanReleases = CountryReleaseDates(
+            countryCode: "US",
+            releaseDates: [ReleaseDate(certification: "R", releaseDate: "1999-03-31", type: 3)])
+        let details = makeMovieDetails(releaseDates: [polandReleases, americanReleases])
         #expect(ageCertification(details, regionCode: "PL") == "16")
         #expect(ageCertification(details, regionCode: "US") == "R")
     }
@@ -163,7 +163,7 @@ struct MovieDetailsTests {
         let details = makeMovieDetails(releaseDates: [
             CountryReleaseDates(
                 countryCode: "US",
-                releaseDates: [ReleaseDate(certification: "R")]
+                releaseDates: [ReleaseDate(certification: "R", releaseDate: "1999-03-31", type: 3)]
             )
         ])
         #expect(ageCertification(details, regionCode: "DE").isEmpty)
@@ -202,7 +202,7 @@ struct MovieDetailsTests {
         let movie = makeMovie(releaseDate: "1999-03-31", voteAverage: 8.2)
         let polandReleases = CountryReleaseDates(
             countryCode: "PL",
-            releaseDates: [ReleaseDate(certification: "16")]
+            releaseDates: [ReleaseDate(certification: "16", releaseDate: "1999-03-31", type: 3)]
         )
         let details = makeMovieDetails(runtime: 136, releaseDates: [polandReleases])
         #expect(movieFactsLine(movie, details, regionCode: "PL") == "1999 · ★ 8.2 · 2h 16m · 16")
@@ -219,6 +219,58 @@ struct MovieDetailsTests {
         #expect(profileURL(withoutPhoto) == nil)
         #expect(profileURL(withPhoto) == URL(string: "https://image.tmdb.org/t/p/w185/photo.jpg"))
     }
+}
+
+@MainActor
+struct InCinemasTests {
+    private let today = Date(timeIntervalSince1970: 1_793_923_200)
+
+    @Test func recentCinemaPremiereIsInCinemas() {
+        let details = makeReleasedMovie(releaseDate: "2026-10-17T00:00:00.000Z", type: 3)
+        #expect(isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func limitedReleaseCountsToo() {
+        let details = makeReleasedMovie(releaseDate: "2026-10-01T00:00:00.000Z", type: 2)
+        #expect(isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func oldPremiereIsNotInCinemas() {
+        let details = makeReleasedMovie(releaseDate: "2026-09-01T00:00:00.000Z", type: 3)
+        #expect(!isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func futurePremiereIsNotInCinemasYet() {
+        let details = makeReleasedMovie(releaseDate: "2026-12-01T00:00:00.000Z", type: 3)
+        #expect(!isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func digitalReleaseIsNotCinema() {
+        let details = makeReleasedMovie(releaseDate: "2026-10-17T00:00:00.000Z", type: 4)
+        #expect(!isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func premiereInAnotherCountryDoesNotCount() {
+        let details = makeReleasedMovie(
+            countryCode: "US", releaseDate: "2026-10-17T00:00:00.000Z", type: 3)
+        #expect(!isInCinemas(details, regionCode: "PL", today: today))
+    }
+
+    @Test func unreadableDateIsNotInCinemas() {
+        let details = makeReleasedMovie(releaseDate: "not a date", type: 3)
+        #expect(!isInCinemas(details, regionCode: "PL", today: today))
+    }
+}
+
+private func makeReleasedMovie(
+    countryCode: String = "PL", releaseDate: String, type: Int
+) -> MovieDetails {
+    return makeMovieDetails(releaseDates: [
+        CountryReleaseDates(
+            countryCode: countryCode,
+            releaseDates: [ReleaseDate(certification: "", releaseDate: releaseDate, type: type)]
+        )
+    ])
 }
 
 private func makeMovieDetails(

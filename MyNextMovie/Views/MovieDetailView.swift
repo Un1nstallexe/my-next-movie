@@ -11,6 +11,7 @@ private let posterShadowOffset: CGFloat = 10
 struct MovieDetailView: View {
     let movie: Movie
     @State private var viewModel: MovieDetailViewModel
+    @State private var isShowingCinemas = false
 
     init(movie: Movie, loadDetails: @escaping MovieDetailsLoader) {
         self.movie = movie
@@ -23,6 +24,7 @@ struct MovieDetailView: View {
             VStack(alignment: .leading, spacing: spacingExtraLarge) {
                 MovieBackdrop(movie: movie)
                 MovieInfo(movie: movie, details: viewModel.details).padding(.horizontal)
+                cinemaPremiere
                 detailsContent
             }
             .padding(.bottom, spacingHuge)
@@ -35,6 +37,40 @@ struct MovieDetailView: View {
             }
         }
         .task { await viewModel.loadIfNeeded() }
+    }
+
+    @ViewBuilder
+    private var cinemaPremiere: some View {
+        if isInCinemas(viewModel.details, regionCode: watchRegionCode, today: Date.now) {
+            nowInCinemas
+        }
+    }
+
+    private var nowInCinemas: some View {
+        VStack(spacing: spacingSmall) {
+            Button("Now in Cinemas") {
+                isShowingCinemas = true
+            }
+            .buttonStyle(.borderedProminent)
+            Text("See the cinemas near you. Showtimes are on each cinema's website.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal)
+        .sheet(isPresented: $isShowingCinemas) {
+            cinemaSheet
+        }
+    }
+
+    private var cinemaSheet: some View {
+        CinemaMapView(
+            viewModel: CinemaMapViewModel(
+                cinemas: wroclawCinemas,
+                findUserLocation: findUserLocation,
+                lastKnownLocation: lastKnownUserLocation),
+            findRoute: findMapKitRoute,
+            placement: .sheet)
     }
 
     @ViewBuilder

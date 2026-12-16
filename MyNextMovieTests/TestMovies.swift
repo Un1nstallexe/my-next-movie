@@ -78,9 +78,12 @@ private let testVideos = VideoList(
     results: [Video(key: "vKQi3bBA1y8", site: "YouTube", type: "Trailer", official: true)]
 )
 
+private let matrixReleaseDate = ReleaseDate(
+    certification: "16", releaseDate: "1999-03-31T00:00:00.000Z", type: releaseTypeTheatrical)
+
 private let testReleaseDates = ReleaseDateList(
     results: [
-        CountryReleaseDates(countryCode: "PL", releaseDates: [ReleaseDate(certification: "16")])
+        CountryReleaseDates(countryCode: "PL", releaseDates: [matrixReleaseDate])
     ]
 )
 

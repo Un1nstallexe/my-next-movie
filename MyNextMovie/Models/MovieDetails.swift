@@ -77,7 +77,17 @@ nonisolated struct CountryReleaseDates: Decodable {
 
 nonisolated struct ReleaseDate: Decodable {
     let certification: String
+    let releaseDate: String
+    let type: Int
 }
+
+nonisolated let releaseTypeTheatricalLimited = 2
+nonisolated let releaseTypeTheatrical = 3
+nonisolated let typicalCinemaRunInDays = 42
+
+private let releaseDayLength = 10
+private let releaseDayStyle = Date.ISO8601FormatStyle().year().month().day()
+private let secondsInDay: TimeInterval = 86_400
 
 nonisolated struct WatchProviderList: Decodable {
     let results: [String: CountryWatchProviders]
@@ -176,6 +186,31 @@ func movieFactsLine(_ movie: Movie, _ details: MovieDetails, regionCode: String)
         parts.append(certification)
     }
     return parts.joined(separator: textSeparator)
+}
+
+func isInCinemas(_ details: MovieDetails, regionCode: String, today: Date) -> Bool {
+    for country in details.releaseDates.results where country.countryCode == regionCode {
+        for releaseDate in country.releaseDates where isTheatricalRelease(releaseDate) {
+            let days = daysSinceReleaseDay(releaseDate, today: today)
+            if days >= 0 && days <= typicalCinemaRunInDays {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+private func isTheatricalRelease(_ releaseDate: ReleaseDate) -> Bool {
+    return [releaseTypeTheatricalLimited, releaseTypeTheatrical].contains(releaseDate.type)
+}
+
+func daysSinceReleaseDay(_ releaseDate: ReleaseDate, today: Date) -> Int {
+    let day = String(releaseDate.releaseDate.prefix(releaseDayLength))
+    guard let releasedOn = try? releaseDayStyle.parse(day) else {
+        return -1
+    }
+    let days = Int((today.timeIntervalSince(releasedOn) / secondsInDay).rounded(.down))
+    return days < 0 ? -1 : days
 }
 
 func watchProviders(_ details: MovieDetails, regionCode: String) -> CountryWatchProviders {

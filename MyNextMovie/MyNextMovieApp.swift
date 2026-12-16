@@ -88,6 +88,9 @@ private struct AppTabs: View {
             Tab("Saved", systemImage: symbolNameBookmark) {
                 savedScreen
             }
+            Tab("Cinemas", systemImage: symbolNameCinema) {
+                cinemaMap
+            }
             Tab("Account", systemImage: symbolNameAccount) {
                 AccountView(viewModel: viewModel)
             }
@@ -112,6 +115,17 @@ private struct AppTabs: View {
 
     private var savedScreen: some View {
         SavedMoviesView(loadDetails: loadDetails)
+    }
+
+    private var cinemaMap: some View {
+        let viewModel = CinemaMapViewModel(
+            cinemas: wroclawCinemas,
+            findUserLocation: findUserLocation,
+            lastKnownLocation: lastKnownUserLocation)
+        return CinemaMapView(
+            viewModel: viewModel,
+            findRoute: findMapKitRoute,
+            placement: .tab)
     }
 
     private var movieListScreen: some View {
