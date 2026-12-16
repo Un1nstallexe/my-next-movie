@@ -13,7 +13,6 @@
   # https://devenv.sh/packages/
   packages = [
     pkgs.git
-    pkgs.supabase-cli
     pkgs.delta
   ];
 
