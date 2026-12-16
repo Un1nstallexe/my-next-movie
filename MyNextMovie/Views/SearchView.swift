@@ -11,6 +11,7 @@ private let searchInputKeySeparator = "|"
 struct SearchView: View {
     @State private var viewModel: SearchViewModel
     private let loadDetails: MovieDetailsLoader
+    @Environment(\.modelContext) private var modelContext
 
     init(viewModel: SearchViewModel, loadDetails: @escaping MovieDetailsLoader) {
         _viewModel = State(initialValue: viewModel)
@@ -25,6 +26,9 @@ struct SearchView: View {
             }
             .navigationTitle("Search")
             .searchable(text: $viewModel.query, prompt: "Title or keyword")
+            .onSubmit(of: .search) {
+                recordSearch(modelContext, query: viewModel.query, now: .now)
+            }
             .navigationDestination(for: Movie.self) { movie in
                 MovieDetailView(movie: movie, loadDetails: loadDetails)
             }
@@ -42,11 +46,7 @@ struct SearchView: View {
     private var content: some View {
         switch viewModel.state {
         case .idle:
-            ContentUnavailableView(
-                "Find a movie",
-                systemImage: symbolNameSearch,
-                description: Text("Search by title or keyword, or pick a genre.")
-            )
+            SearchStartView(selectQuery: selectQuery)
         case .loading:
             ProgressView()
         case .loaded:
@@ -65,6 +65,65 @@ struct SearchView: View {
             return
         }
         await viewModel.search()
+    }
+
+    private func selectQuery(_ query: String) {
+        viewModel.query = query
+        recordSearch(modelContext, query: query, now: .now)
+    }
+}
+
+private struct SearchStartView: View {
+    let selectQuery: (String) -> Void
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \SearchHistoryEntry.searchedAt, order: .reverse)
+    private var searches: [SearchHistoryEntry]
+
+    var body: some View {
+        if searches.isEmpty {
+            ContentUnavailableView(
+                "Find a movie",
+                systemImage: symbolNameSearch,
+                description: Text("Search by title or keyword, or pick a genre.")
+            )
+        } else {
+            recentSearchList
+        }
+    }
+
+    private var recentSearchList: some View {
+        List {
+            Section {
+                recentSearchRows
+            } header: {
+                recentSearchesHeader
+            }
+        }
+        .listStyle(.plain)
+    }
+
+    private var recentSearchRows: some View {
+        ForEach(searches.prefix(maxSearchHistoryCount)) { entry in
+            recentSearchButton(entry.query)
+        }
+    }
+
+    private var recentSearchesHeader: some View {
+        HStack {
+            Text("Recent Searches")
+            Spacer()
+            Button("Clear") {
+                clearSearchHistory(modelContext)
+            }
+        }
+    }
+
+    private func recentSearchButton(_ query: String) -> some View {
+        Button {
+            selectQuery(query)
+        } label: {
+            Label(query, systemImage: symbolNameHistory)
+        }
     }
 }
 

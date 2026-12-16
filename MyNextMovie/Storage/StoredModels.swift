@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-let storedModelTypes: [any PersistentModel.Type] = [SavedMovie.self]
+let storedModelTypes: [any PersistentModel.Type] = [SavedMovie.self, SearchHistoryEntry.self]
 
 @Model
 final class SavedMovie {
@@ -24,5 +24,16 @@ final class SavedMovie {
         self.voteAverage = movie.voteAverage
         self.genreIds = movie.genreIds
         self.savedAt = savedAt
+    }
+}
+
+@Model
+final class SearchHistoryEntry {
+    @Attribute(.unique) var query: String
+    var searchedAt: Date
+
+    init(query: String, searchedAt: Date) {
+        self.query = query
+        self.searchedAt = searchedAt
     }
 }
