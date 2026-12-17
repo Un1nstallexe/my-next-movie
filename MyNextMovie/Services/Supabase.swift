@@ -42,6 +42,39 @@ nonisolated struct CloudSavedMovie: Codable, Equatable {
     }
 }
 
+let supabaseFunctionMovieFilters = "movie-filters"
+
+nonisolated struct MovieWishRequest: Encodable {
+    let wish: String
+}
+
+nonisolated struct FunctionErrorBody: Decodable {
+    let message: String
+}
+
+func parseWishWithAI(_ wish: String) async throws
+    -> MovieFilters
+{
+    let client = try requireSupabaseClient()
+    let options = FunctionInvokeOptions(
+        body: MovieWishRequest(wish: wish))
+    do {
+        return try await client.functions.invoke(
+            supabaseFunctionMovieFilters, options: options)
+    } catch FunctionsError.httpError(let status, let data) {
+        throw SupabaseError(
+            message: functionErrorMessage(
+                statusCode: status, data: data))
+    }
+}
+
+func functionErrorMessage(statusCode: Int, data: Data) -> String {
+    if let body = try? JSONDecoder().decode(FunctionErrorBody.self, from: data) {
+        return body.message
+    }
+    return "The AI search failed with status \(statusCode)."
+}
+
 private var supabaseClient: SupabaseClient?
 
 private func requireSupabaseClient() throws -> SupabaseClient {

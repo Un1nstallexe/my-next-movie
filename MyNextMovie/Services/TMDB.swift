@@ -12,6 +12,14 @@ let tmdbQueryParameter = "query"
 let tmdbWithGenresParameter = "with_genres"
 let tmdbAppendToResponseParameter = "append_to_response"
 let tmdbAppendedDetailParts = "credits,videos,release_dates,watch/providers,recommendations"
+let tmdbWithKeywordsParameter = "with_keywords"
+let tmdbWithPeopleParameter = "with_people"
+let tmdbReleasedFromParameter = "primary_release_date.gte"
+let tmdbReleasedToParameter = "primary_release_date.lte"
+let tmdbPathDiscoverMovies = "/3/discover/movie"
+let tmdbPathSearchPeople = "/3/search/person"
+let tmdbPathSearchKeywords = "/3/search/keyword"
+let noTMDBId = 0
 
 let popularCacheKey = "popular"
 let movieCacheKeyPrefix = "movie/"
@@ -33,6 +41,22 @@ nonisolated struct TMDBError: LocalizedError {
     var errorDescription: String? {
         return message
     }
+}
+
+nonisolated struct TMDBRequest: Equatable {
+    let path: String
+    let parameters: [URLQueryItem]
+}
+
+typealias TMDBFetch =
+    @MainActor (_ request: TMDBRequest) async throws -> Data
+
+nonisolated struct TMDBIdItem: Decodable {
+    let id: Int
+}
+
+nonisolated struct TMDBIdPage: Decodable {
+    let results: [TMDBIdItem]
 }
 
 func tmdbURL(path: String, parameters: [URLQueryItem], apiKey: String) -> URL? {
@@ -104,6 +128,97 @@ func searchTMDBMovies(query: String, genreId: Int) async throws -> [Movie] {
     let data = try await fetchTMDBData(address)
     let movies = try decodeTMDBMovies(data)
     return filterMovies(movies, query: "", genreId: genreId)
+}
+
+func searchTMDBMoviesByFilters(_ filters: MovieFilters) async throws -> [Movie] {
+    return try await searchMoviesByFilters(filters, fetch: fetchTMDBRequest)
+}
+
+func fetchTMDBRequest(_ request: TMDBRequest) async throws -> Data {
+    let apiKey = try requireTMDBAPIKey()
+    let address = tmdbURL(path: request.path, parameters: request.parameters, apiKey: apiKey)
+    return try await fetchTMDBData(address)
+}
+
+func searchMoviesByFilters(
+    _ filters: MovieFilters, fetch: @escaping TMDBFetch
+) async throws -> [Movie] {
+    if !filters.title.isEmpty {
+        let data = try await fetch(tmdbNameSearchRequest(path: tmdbSearchPath, name: filters.title))
+        return moviesMatchingFilters(try decodeTMDBMovies(data), filters)
+    }
+    async let personIds = firstTMDBIds(
+        for: filters.people, path: tmdbPathSearchPeople, fetch: fetch)
+    async let keywordIds = firstTMDBIds(
+        for: filters.keywords, path: tmdbPathSearchKeywords, fetch: fetch)
+    let foundPersonIds = try await personIds
+    if foundPersonIds.contains(noTMDBId) {
+        return []
+    }
+    let foundKeywordIds = (try await keywordIds).filter { $0 != noTMDBId }
+    let request = tmdbDiscoverRequest(
+        filters, personIds: foundPersonIds, keywordIds: foundKeywordIds)
+    if request.parameters.isEmpty {
+        return []
+    }
+    let data = try await fetch(request)
+    return try decodeTMDBMovies(data)
+}
+
+private func firstTMDBIds(
+    for names: [String], path: String, fetch: @escaping TMDBFetch
+) async throws -> [Int] {
+    let requests = names.map { tmdbNameSearchRequest(path: path, name: $0) }
+    let answers = try await withThrowingTaskGroup(of: (Int, Data).self) { group in
+        for (position, request) in requests.enumerated() {
+            group.addTask {
+                return (position, try await fetch(request))
+            }
+        }
+        var answers = [Data](repeating: Data(), count: requests.count)
+        for try await (position, data) in group {
+            answers[position] = data
+        }
+        return answers
+    }
+    return try answers.map { try decodeFirstTMDBId($0) }
+}
+
+func tmdbDiscoverRequest(
+    _ filters: MovieFilters, personIds: [Int], keywordIds: [Int]
+) -> TMDBRequest {
+    var parameters: [URLQueryItem] = []
+    if !filters.genreIds.isEmpty {
+        let genres = filters.genreIds.map(String.init).joined(separator: "|")
+        parameters.append(URLQueryItem(name: tmdbWithGenresParameter, value: genres))
+    }
+    if !keywordIds.isEmpty {
+        let keywords = keywordIds.map(String.init).joined(separator: "|")
+        parameters.append(URLQueryItem(name: tmdbWithKeywordsParameter, value: keywords))
+    }
+    if !personIds.isEmpty {
+        let people = personIds.map(String.init).joined(separator: ",")
+        parameters.append(URLQueryItem(name: tmdbWithPeopleParameter, value: people))
+    }
+    if filters.fromYear != noYear {
+        let firstDay = String(filters.fromYear) + "-01-01"
+        parameters.append(URLQueryItem(name: tmdbReleasedFromParameter, value: firstDay))
+    }
+    if filters.toYear != noYear {
+        let lastDay = String(filters.toYear) + "-12-31"
+        parameters.append(URLQueryItem(name: tmdbReleasedToParameter, value: lastDay))
+    }
+    return TMDBRequest(path: tmdbPathDiscoverMovies, parameters: parameters)
+}
+
+func tmdbNameSearchRequest(path: String, name: String) -> TMDBRequest {
+    let nameParameter = URLQueryItem(name: tmdbQueryParameter, value: name)
+    return TMDBRequest(path: path, parameters: [nameParameter])
+}
+
+func decodeFirstTMDBId(_ data: Data) throws -> Int {
+    let page = try decodeTMDB(TMDBIdPage.self, data)
+    return page.results.first?.id ?? noTMDBId
 }
 
 func fetchMovieDetails(movieId: Int) async throws -> MovieDetails {
